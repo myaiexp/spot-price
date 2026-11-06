@@ -1,4 +1,4 @@
-// Pins the API and collector systemd sandbox (finding #12174).
+// Pins the API and collector systemd sandbox (finding #12174) and their Postgres ordering.
 // The API's full set lives in the tracked drop-in; the collector carries the
 // same directives in its unit. NoNewPrivileges on the API unit is the setuid
 // floor the drop-in also sets — mase has NOPASSWD sudo.
@@ -82,5 +82,17 @@ describe('deploy/spot-price-collector.service (finding #12174)', () => {
 
   it('runs the same house sandbox as the API, at the 512M floor', () => {
     expectHouse(unit, '512M');
+  });
+});
+
+// Both read Postgres from their first line of work. Unordered, a reboot races the cluster
+// (helm idea #7440). Wants, not Requires: a Postgres restart must not stop the API.
+describe.each(['deploy/spot-price.service', 'deploy/spot-price-collector.service'])('%s Postgres ordering', (path) => {
+  const unit = directives(read(path));
+
+  it('starts after Postgres and pulls it in without depending on it', () => {
+    expect(unit.get('After')?.split(/\s+/)).toContain('postgresql.service');
+    expect(unit.get('Wants')?.split(/\s+/)).toContain('postgresql.service');
+    expect(unit.has('Requires') || unit.has('BindsTo')).toBe(false);
   });
 });

@@ -5,7 +5,8 @@
 #   sudo cp deploy/spot-price.service.d/20-sandbox.conf /etc/systemd/system/spot-price.service.d/
 [Unit]
 Description=spot-price
-After=network.target
+After=network.target postgresql.service
+Wants=postgresql.service
 
 [Service]
 Type=simple

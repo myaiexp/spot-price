@@ -3,6 +3,7 @@
 [Unit]
 Description=Spot Price Collector
 After=network.target postgresql.service
+Wants=postgresql.service
 
 [Service]
 Type=oneshot
