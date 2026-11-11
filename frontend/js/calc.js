@@ -207,6 +207,12 @@ export function emaAggregate(slots, alpha = 0.3) {
 // no matching wall-clock key. Empty secondary → [] so callers can skip the
 // ghost series. Fall-back duplicates (two 03:xx) are consumed in order; if
 // primary has more copies than secondary, the last secondary value is reused.
+/**
+ * @param {{ datetime: string, priceWithTax: number }[] | null | undefined} primarySlots
+ * @param {{ datetime: string, priceWithTax: number }[] | null | undefined} secondarySlots
+ * @param {{ hourly?: boolean }} [options]
+ * @returns {(number | null)[]}
+ */
 export function alignSecondaryByWallClock(primarySlots, secondarySlots, { hourly = false } = {}) {
   if (!secondarySlots || secondarySlots.length === 0) return [];
   if (!primarySlots || primarySlots.length === 0) return [];

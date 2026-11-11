@@ -5,6 +5,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { main } from './collector.js';
 import type { Db } from './db/connection.js';
+import { firstCall } from './test-support/mock-calls.js';
 import { getHelsinkiDateRange } from './utils/helsinki-time.js';
 
 const fakeDb = {} as Db;
@@ -12,7 +13,7 @@ const fakeDb = {} as Db;
 function makeDeps() {
   const createDb = vi.fn(() => fakeDb);
   const collectPrices = vi.fn(async () => ({ upserted: 3 }));
-  const backfillPrices = vi.fn(async () => ({ totalUpserted: 7 }));
+  const backfillPrices = vi.fn(async (_db: Db, _opts?: { walkBackFrom?: Date }) => ({ totalUpserted: 7 }));
   return {
     env: { DATABASE_URL: 'postgres://spot-price/test' },
     createDb,
@@ -58,10 +59,7 @@ describe('collector CLI main (finding #7904)', () => {
     expect(code).toBe(0);
     expect(deps.collectPrices).not.toHaveBeenCalled();
     expect(deps.backfillPrices).toHaveBeenCalledOnce();
-    const [, opts] = deps.backfillPrices.mock.calls[0] as [
-      Db,
-      { walkBackFrom?: Date } | undefined,
-    ];
+    const [, opts] = firstCall(deps.backfillPrices);
     expect(opts?.walkBackFrom?.toISOString()).toBe(
       getHelsinkiDateRange('2024-01-01').start.toISOString(),
     );

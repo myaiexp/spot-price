@@ -1,3 +1,4 @@
+// Hono app factory: security headers, CORS, JSON error handler, health and price routes.
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';

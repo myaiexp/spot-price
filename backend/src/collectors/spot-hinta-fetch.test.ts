@@ -3,6 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { collectPrices } from './spot-hinta.js';
 import { FETCH_TIMEOUT_MS } from '../utils/http.js';
 import { makeInsertDb } from '../test-support/fake-db.js';
+import { firstCall } from '../test-support/mock-calls.js';
 import { stubFetch } from '../test-support/fetch-stub.js';
 
 afterEach(() => {
@@ -25,7 +26,7 @@ describe('collectPrices request shape (finding #7611)', () => {
     await collectPrices(makeInsertDb(1));
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, opts] = fetchMock.mock.calls[0] as [string, RequestInit | undefined];
+    const [url, opts] = firstCall(fetchMock);
     // Exact URL: a swap to /Today still contains "Today" and would starve Huomenna.
     expect(url).toBe('https://api.spot-hinta.fi/TodayAndDayForward');
     expect(timeoutSpy).toHaveBeenCalledWith(FETCH_TIMEOUT_MS);

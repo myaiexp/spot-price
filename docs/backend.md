@@ -1,6 +1,6 @@
 # Backend
 
-Hono `createApp(db)` factory (diet-app pattern): `secureHeaders`, CORS, `onError`, `GET /api/health`, then `pricesRoutes(db)` at `/api/prices`. Query layer is `queries/` (`day.ts`, `now.ts`, `heatmap.ts`) over Drizzle. Collect is not an HTTP verb — the timer-driven CLI owns writes (`.claude/collector.md`).
+Hono `createApp(db)` factory (diet-app pattern): `secureHeaders`, CORS, `onError`, `GET /api/health`, then `pricesRoutes(db)` at `/api/prices`. Query layer is `queries/` (`day.ts`, `now.ts`, `heatmap.ts`) over Drizzle. Collect is not an HTTP verb — the timer-driven CLI owns writes (`docs/collector.md`).
 
 ## Routes
 
@@ -14,7 +14,7 @@ Hono `createApp(db)` factory (diet-app pattern): `secureHeaders`, CORS, `onError
 | GET | `/api/prices/range?from&to` | `{ slots, from, to }` | `to` inclusive, max 90 days, valid calendar dates, `from` on or before `to` (`from === to` is one day) |
 | GET | `/api/prices/heatmap` | `{ matrix, minPrice, maxPrice, weekNumber }` | 7×24 Mon-first; missing cells `null` |
 
-A slot is `{ datetime, priceNoTax, priceWithTax }` (ISO instant, EUR/kWh). Each heatmap `matrix` item is `{ day, hours }` (`day` 0=Mon … 6=Sun, `hours` length 24, cells cents/kWh or `null`; no `label` — frontend maps `day` via `DAY_LABELS` in `heatmap.js`). Window bounds and `/now` cheap-rank polarity: `.claude/windows.md`.
+A slot is `{ datetime, priceNoTax, priceWithTax }` (ISO instant, EUR/kWh). Each heatmap `matrix` item is `{ day, hours }` (`day` 0=Mon … 6=Sun, `hours` length 24, cells cents/kWh or `null`; no `label` — frontend maps `day` via `DAY_LABELS` in `heatmap.js`). Window bounds and `/now` cheap-rank polarity: `docs/windows.md`.
 
 There is no `POST /api/collect` and day endpoints do not return a raw slot array.
 
@@ -29,9 +29,9 @@ Per `createApp` instance — `pricesRoutes` calls `createNowQuery` / `createHeat
 ## Bind, CORS, errors
 
 - Listen `127.0.0.1` (`API_PORT` default 3600); nginx fronts `/porssi/api` (`location /porssi/api/` → `http://127.0.0.1:3600/api/`, committed in `deploy/nginx-porssi.conf`). `DATABASE_URL` required.
-- `.env`: `index.ts` loads the project-root `.env` by path (`utils/project-env.ts` → `../../.env` from `src/` or `dist/`), same as the collector — never `cwd/.env`: `npm run dev` and the collector unit run from `backend/` (the API unit runs from the project root), so cwd differs between entry points. Loaded only under `isMainModule`, so importing `index.ts` in tests reads no `.env`; systemd `EnvironmentFile` values win (dotenv does not override).
+- `.env`: `index.ts` loads the project-root `.env` by path (`utils/project-env.ts` → `../../.env` from `src/` or `dist/`), same as the collector — never `cwd/.env`: `pnpm dev` and the collector unit run from `backend/` (the API unit runs from the project root), so cwd differs between entry points. Loaded only under `isMainModule`, so importing `index.ts` in tests reads no `.env`; systemd `EnvironmentFile` values win (dotenv does not override).
 - CORS origin `https://mase.fi` in production (+ `http://localhost:5173` otherwise). `allowHeaders` is the static list `['Content-Type']` — never reflect `Access-Control-Request-Headers` (hono ReDoS).
 - `onError` always JSON `{ error: 'Internal Server Error' }` 500, never the raw exception.
 - pg pool connect 5s / query 10s so a stalled DB 500s before the frontend's 15s fetch timeout.
 
-Deploy / port / systemd: `CLAUDE.md` Deploy. Tests: `.claude/testing.md`.
+Deploy / port / systemd: `CLAUDE.md` Deploy. Tests: `docs/testing.md`.

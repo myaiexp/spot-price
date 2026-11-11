@@ -6,7 +6,7 @@ import { projectEnvPath } from './project-env.js';
 
 describe('projectEnvPath', () => {
   it('resolves the project-root .env from src/ and dist/ entries, not backend/.env', () => {
-    // `npm run dev`, `npm run backfill`, and the collector unit run with
+    // `pnpm dev`, `pnpm backfill`, and the collector unit run with
     // cwd=backend/. The API unit's WorkingDirectory is the project root.
     // backend/.env does not exist in either case.
     for (const entry of [

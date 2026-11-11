@@ -1,0 +1,15 @@
+# pnpm settings for the backend package. They live here, not under a `pnpm` key in
+# package.json: pnpm 11 no longer reads that field, pnpm 10 reads both.
+
+# drizzle-kit declares the deprecated @esbuild-kit loader chain but never imports it
+# (it runs tsx). Aliasing both packages to get-tsconfig keeps that chain, and the
+# esbuild@0.18.20 it pins, out of the tree. Don't remove.
+overrides:
+  '@esbuild-kit/esm-loader': npm:get-tsconfig@^4
+  '@esbuild-kit/core-utils': npm:get-tsconfig@^4
+
+# pnpm blocks postinstall scripts by default; esbuild's verifies its native binary,
+# and tsx / drizzle-kit fail at runtime without it. allowBuilds is the form both
+# pnpm 10.28+ and 11 read.
+allowBuilds:
+  esbuild: true

@@ -1,6 +1,6 @@
 // CLI entry point for price collection. Compiled to dist/collector.js and run
 // directly by the spot-price-collector systemd timer (live collect) and the
-// `npm run backfill` script. The collection/backfill logic itself lives in the
+// `pnpm backfill` script. The collection/backfill logic itself lives in the
 // side-effect-free library modules under src/collectors/ — this file only wires
 // env + DB and dispatches. `main` is exported and the CLI is isMainModule-guarded
 // so importing this module in tests never triggers a collect.

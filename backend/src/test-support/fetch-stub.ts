@@ -22,14 +22,14 @@ export const failedResponse = (status: number, statusText: string) => ({
 // Stub global fetch to always resolve okJson(body); returns the mock for callers
 // that assert on the request URL/options.
 export function stubFetch(body: unknown) {
-  const fetchMock = vi.fn(async () => okJson(body));
+  const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => okJson(body));
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 }
 
 // Stub global fetch to always resolve a failed response; returns the mock.
 export function stubFailedFetch(status: number, statusText: string) {
-  const fetchMock = vi.fn(async () => failedResponse(status, statusText));
+  const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => failedResponse(status, statusText));
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 }

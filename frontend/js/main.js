@@ -44,6 +44,7 @@ export function noteStale() {
 // / the renderer list without booting the whole dashboard (finding #7619).
 // tomorrowTab must stay first: its fallback to Tänään rewrites state.activeTab,
 // which chart and insights read.
+/** @returns {Required<import('./load.js').LoaderDeps>} */
 export function buildLoaderDeps() {
   return {
     fetchPriceBundle,
@@ -69,6 +70,16 @@ export function buildLoaderDeps() {
   };
 }
 
+/**
+ * @param {{
+ *   createLoader?: (deps: Required<import('./load.js').LoaderDeps>) => { load: () => unknown, heatmapPromise: Promise<void> },
+ *   createSlotRefresh?: (options: { slotMs: number, load: () => unknown }) => { poll: () => unknown },
+ *   setInterval?: (fn: () => void, ms: number) => unknown,
+ *   initEstimator?: () => void,
+ *   renderChart?: () => void,
+ *   renderInsights?: () => void,
+ * }} [deps]
+ */
 export function init(deps = {}) {
   const createLoaderFn = deps.createLoader ?? createLoader;
   const createSlotRefreshFn = deps.createSlotRefresh ?? createSlotRefresh;
