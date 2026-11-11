@@ -4,6 +4,7 @@
 // long-running API (finding #7613).
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import pg from 'pg';
+import { firstCall } from '../test-support/mock-calls.js';
 import { createDb, POOL_CONNECT_TIMEOUT_MS, POOL_QUERY_TIMEOUT_MS } from './connection.js';
 
 const OrigPool = pg.Pool;
@@ -14,7 +15,10 @@ afterEach(() => {
 
 function mockPool() {
   const on = vi.fn();
-  const Pool = vi.fn(function MockPool(this: { on: typeof on; end: unknown }) {
+  const Pool = vi.fn(function MockPool(
+    this: { on: typeof on; end: unknown },
+    _opts: Record<string, unknown>,
+  ) {
     this.on = on;
     this.end = vi.fn();
   });
@@ -29,7 +33,7 @@ describe('createDb pool timeouts (audit #7110)', () => {
     createDb('postgres://spot-price/test');
 
     expect(Pool).toHaveBeenCalledTimes(1);
-    const opts = Pool.mock.calls[0][0] as Record<string, unknown>;
+    const opts = firstCall(Pool)[0];
     expect(opts.connectionString).toBe('postgres://spot-price/test');
     expect(opts.connectionTimeoutMillis).toBe(POOL_CONNECT_TIMEOUT_MS);
     expect(opts.statement_timeout).toBe(POOL_QUERY_TIMEOUT_MS);

@@ -4,6 +4,11 @@
 // .active on every button the predicate accepts, cleared on the rest. The one
 // place a group's .active is rewritten, so a click (wireToggleGroup) and a
 // programmatic fallback (renderTomorrowTab) cannot drift apart.
+/**
+ * @template T
+ * @param {{ forEach(cb: (b: T) => void): void }} buttons
+ * @param {(b: T) => unknown} predicate
+ */
 export function setActive(buttons, predicate) {
   buttons.forEach((b) => b.classList.toggle('active', Boolean(predicate(b))));
 }

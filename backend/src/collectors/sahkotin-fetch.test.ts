@@ -7,6 +7,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { fetchSahkotinPrices } from './sahkotin.js';
 import { FETCH_TIMEOUT_MS } from '../utils/http.js';
+import { firstCall } from '../test-support/mock-calls.js';
 import { stubFetch as stubOkFetch } from '../test-support/fetch-stub.js';
 
 afterEach(() => {
@@ -32,7 +33,7 @@ describe('fetchSahkotinPrices success path (audit #3965)', () => {
 
     await fetchSahkotinPrices('2024-03-01T00:00:00+02:00', '2024-03-31T00:00:00+03:00');
 
-    const url = fetchMock.mock.calls[0][0] as string;
+    const url = firstCall(fetchMock)[0];
     expect(url).toContain('sahkotin.fi/prices');
     // The '+' in the ISO offsets must be percent-encoded, not sent raw — a raw
     // '+' is decoded server-side as a space and silently shifts the range.
@@ -47,10 +48,10 @@ describe('fetchSahkotinPrices success path (audit #3965)', () => {
 
     await fetchSahkotinPrices('2024-01-01T00:00:00Z', '2024-01-02T00:00:00Z');
 
-    const opts = fetchMock.mock.calls[0][1] as RequestInit;
-    expect(opts.redirect).toBe('follow');
+    const opts = firstCall(fetchMock)[1];
+    expect(opts?.redirect).toBe('follow');
     expect(timeoutSpy).toHaveBeenCalledWith(FETCH_TIMEOUT_MS);
-    expect(opts.signal).toBe(timeoutSpy.mock.results[0]?.value);
+    expect(opts?.signal).toBe(timeoutSpy.mock.results[0]?.value);
   });
 });
 

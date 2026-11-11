@@ -1,0 +1,12 @@
+{
+  "//": "Type-check config (pnpm typecheck): the build config plus tests, test doubles and root TS config files. The build config excludes tests so they stay out of dist/.",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "..",
+    "allowJs": true,
+    "checkJs": false
+  },
+  "include": ["src/**/*", "drizzle.config.ts", "vitest.config.ts"],
+  "exclude": []
+}

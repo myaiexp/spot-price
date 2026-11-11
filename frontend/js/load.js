@@ -11,7 +11,29 @@ export const LOAD_FAILED_MESSAGE =
 // as a network error. A refresh blip while cached data exists keeps the last
 // known-good display instead of wiping the hero — or the heatmap grid — for up
 // to 15 minutes (a deploy restart answering 502 is the routine trigger).
+/**
+ * @typedef {import('./state.js').Payload} Payload
+ * @typedef {Record<string, Payload | null>} PriceBundle
+ * @typedef {object} LoaderDeps
+ * @property {(signal: AbortSignal) => Promise<PriceBundle>} fetchPriceBundle
+ * @property {(signal: AbortSignal) => Promise<Payload>} fetchHeatmap
+ * @property {(bundle: PriceBundle) => unknown} applyPriceBundle
+ * @property {(heatmap: Payload | null) => unknown} applyHeatmap
+ * @property {{ name: string, run: () => unknown }[]} [renderers]
+ * @property {() => unknown} [renderHeatmap]
+ * @property {(message: string) => unknown} showError
+ * @property {() => unknown} showHeatmapError
+ * @property {() => boolean} [hasCachedData]
+ * @property {() => boolean} [hasCachedHeatmap]
+ * @property {() => unknown} [noteStale]
+ * @property {(...args: unknown[]) => unknown} [logError]
+ */
+/**
+ * @param {LoaderDeps} deps
+ * @returns {{ load: () => Promise<void>, readonly heatmapPromise: Promise<void> }}
+ */
 export function createLoader(deps) {
+  /** @type {AbortController | null} */
   let loadController = null;
   let heatmapPromise = Promise.resolve();
 
@@ -84,6 +106,10 @@ export function createLoader(deps) {
 
 // Quarter-hour bucket watcher. poll() fires load() once when Date.now() crosses
 // a 15-min slot boundary — DST-immune (no h*4 arithmetic).
+/**
+ * @param {{ slotMs: number, now?: () => number, load: () => unknown }} options
+ * @returns {{ poll: () => boolean }}
+ */
 export function createSlotRefresh({ slotMs, now = () => Date.now(), load }) {
   let lastTick = Math.floor(now() / slotMs);
   return {
