@@ -1,6 +1,6 @@
 # Frontend
 
-No-build ES-module app: `frontend/index.html` (markup) + `frontend/styles.css` + `frontend/js/*.js` loaded via `<script type="module" src="./js/main.js">` (no inline boot — CSP `script-src` omits `'unsafe-inline'`). Chart.js from CDN. Design system is mase.fi's (near-black, golden-amber accent, Bricolage Grotesque + DM Sans). Fonts are self-hosted in `frontend/fonts/` (`fonts.css` linked before `styles.css`), generated from repo-root `fonts.json` by `~/Projects/helm/scripts/webfonts fonts.json`. Change the weights there and regenerate; don't edit `fonts.css` or re-add Google Fonts (the CSP is `font-src 'self'`). The manifest stays out of `frontend/` because deploy rsyncs that tree. The `/porssi` nginx location sets the CSP; committed snippet is `deploy/nginx-porssi.conf`.
+No-build ES-module app: `frontend/index.html` (markup) + `frontend/css/*.css` (`base` → `dashboard` → `tools` → `controls`, linked in that order; `controls.css` holds the responsive overrides, so it stays last) + `frontend/js/*.js` loaded via `<script type="module" src="./js/main.js">` (no inline boot — CSP `script-src` omits `'unsafe-inline'`). Chart.js from CDN. Design system is mase.fi's (near-black, golden-amber accent, Bricolage Grotesque + DM Sans). Fonts are self-hosted in `frontend/fonts/` (`fonts.css` linked before the `css/` files), generated from repo-root `fonts.json` by `~/Projects/helm/scripts/webfonts fonts.json`. Change the weights there and regenerate; don't edit `fonts.css` or re-add Google Fonts (the CSP is `font-src 'self'`). The manifest stays out of `frontend/` because deploy rsyncs that tree. The `/porssi` nginx location sets the CSP; committed snippet is `deploy/nginx-porssi.conf`.
 
 ## Module split
 
@@ -53,4 +53,11 @@ Fetch failures stay in the fetch catch: `showError` only when there is no cached
 
 When Huomenna is disabled (no tomorrow slots) while it is the active tab — midnight rollover until ~14:00 — fall back to Tänään so the dashboard does not sit on empty cards.
 
-Window-bound, missing-slot, and cheap-rank polarity rules: `.claude/windows.md`. Tests: `.claude/testing.md`.
+Window-bound, missing-slot, and cheap-rank polarity rules: `docs/windows.md`. Tests: `docs/testing.md`.
+
+## Behaviour decisions
+
+- Cost estimator is pure client-side over today + tomorrow slots; no API endpoint.
+- Chart controls: area/bar toggle × 15 min/hourly resolution, hourly via the EMA aggregation.
+- Peak detection (`calc.js` `findPeakBlock`): slots above the 60th percentile, runs bridged across dips of ≤2 slots (30 min).
+- The heatmap shows the current week's actual prices; a historical view would be its own tab, not a heatmap mode.

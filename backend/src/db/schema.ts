@@ -1,3 +1,4 @@
+// Drizzle schema for the prices table (one row per price slot — 15-min live, hourly backfill — EUR/kWh with and without VAT).
 import { pgTable, timestamp, numeric } from 'drizzle-orm/pg-core';
 
 export const prices = pgTable('prices', {

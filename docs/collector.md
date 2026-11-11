@@ -25,8 +25,8 @@ Both collectors fetch through `fetchUpstreamJson` (`src/utils/http.ts`: 15s time
 Scripts live in `backend/package.json` and run `node dist/collector.js` (`dist/` is gitignored). From repo root:
 
 ```
-cd backend && npm run build && npm run backfill                          # full history
-cd backend && npm run build && npm run collect -- --backfill=2024-01-01  # resume
+cd backend && pnpm build && pnpm backfill                       # full history
+cd backend && pnpm build && pnpm collect --backfill=2024-01-01  # resume
 ```
 
 Those commands set cwd to `backend/` (the collector unit's `WorkingDirectory` is the same). The CLI loads the project-root `.env` by path from its entry file via `utils/project-env.ts` (`src/` or `dist/` → `../../.env`, shared with the API's `index.ts`), not `cwd/.env` — `backend/.env` does not exist. systemd `EnvironmentFile` injects that same file before start; dotenv does not override an already-set `DATABASE_URL`.

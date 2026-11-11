@@ -2,6 +2,7 @@
   "name": "spot-price-backend",
   "version": "1.0.0",
   "type": "module",
+  "packageManager": "pnpm@10.33.0",
   "scripts": {
     "build": "tsc",
     "dev": "tsx watch src/index.ts",
@@ -11,7 +12,8 @@
     "collect": "node dist/collector.js",
     "backfill": "node dist/collector.js --backfill",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "typecheck": "tsc --noEmit -p tsconfig.check.json"
   },
   "dependencies": {
     "@hono/node-server": "^1.19.15",
@@ -28,9 +30,5 @@
     "tsx": "^4.19.3",
     "typescript": "^5.7.3",
     "vitest": "^4.1.11"
-  },
-  "overrides": {
-    "@esbuild-kit/esm-loader": "npm:get-tsconfig@^4",
-    "@esbuild-kit/core-utils": "npm:get-tsconfig@^4"
   }
 }
