@@ -113,6 +113,24 @@ describe('fetchUpstreamJson retry (idea #6164)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(ATTEMPTS);
   });
 
+  it('cancels the unread body of a retried response', async () => {
+    const cancel = vi.fn(async () => {});
+    const fetchMock = stub({ ...failedResponse(503, 'Service Unavailable'), body: { cancel } }, okJson([]));
+    await settle(fetchUpstreamJson(URL, SOURCE));
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('still retries when cancelling an errored body rejects', async () => {
+    const cancel = vi.fn(async () => {
+      throw new TypeError('stream errored');
+    });
+    const fetchMock = stub({ ...failedResponse(503, 'Service Unavailable'), body: { cancel } }, okJson({ ok: 3 }));
+    const { value } = await settle(fetchUpstreamJson(URL, SOURCE));
+    expect(value).toEqual({ ok: 3 });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('does not retry a 4xx other than 429', async () => {
     const fetchMock = stub(failedResponse(404, 'Not Found'));
     const { error } = await settle(fetchUpstreamJson(URL, SOURCE));
