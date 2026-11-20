@@ -29,9 +29,11 @@ describe('fetchUpstreamJson (finding #9606)', () => {
   });
 
   it('throws "<source> API error: <status> <sanitized text>" on a non-2xx response', async () => {
-    stubFailedFetch(502, 'Bad\r\nGateway');
+    // 400 is not retried, so this pins the wording without the retry schedule
+    // (retries live in http-retry.test.ts).
+    stubFailedFetch(400, 'Bad\r\nRequest');
     await expect(fetchUpstreamJson('https://example.test/p', 'example.fi')).rejects.toThrow(
-      /^example\.fi API error: 502 Bad Gateway$/,
+      /^example\.fi API error: 400 Bad Request$/,
     );
   });
 

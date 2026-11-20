@@ -60,6 +60,7 @@ Frontend behaviours pinned across the `frontend-*` tests:
 - `utils/project-env.test.ts` pins `projectEnvPath` (API and collector entries in `src/` or `dist/` → project-root `.env`, not `backend/.env`).
 - `slot-validation.test.ts` and `heatmap-precision.test.ts` drop ±Infinity NUMERIC values the same way as NaN (never JSON-null).
 - `utils/price-conversion.test.ts` pins every `vatRateAt` change on both sides of Helsinki (not UTC) midnight and the throw before the first known rate.
+- `utils/upstream-retry.test.ts` and `utils/http-retry.test.ts` pin the retry policy (which statuses retry, `Retry-After` seconds/date/cap) and the loop under fake timers: network and timeout rejections and 429/5xx retry on the schedule with a fresh timeout signal each, the last error is rethrown once spent, 404 and a non-JSON 200 are not retried. Tests that drive a retryable failure through a collector (`error-message`, `sahkotin-backfill-error`) step the schedule with `test-support/settle-timers.ts`.
 - `utils/http.test.ts` and `collectors/slot-filter.test.ts` pin the shared `fetchUpstreamJson` (timeout, redirect follow, `<source> API error` wording) and `filterValidSlots` skip-warn.
 - `index.test.ts` pins `main()` graceful shutdown: missing `DATABASE_URL` throws before listen; SIGTERM waits for `server.close` then `closeDb` then `process.exit(0)`; a 10s guard still drains if close never settles.
 - `range-window.test.ts` pins from===to on the 23h spring-forward and 25h fall-back days (and a multi-day range containing the transition), not only winter 24h.
@@ -90,7 +91,9 @@ Frontend behaviours pinned across the `frontend-*` tests:
 - `makeWindowKeyedDb` — looks up fixtures by the query's `gte` lower bound. Used by `now-yesterday-slot`
 - `makeWindowFilterDb` — filters seeded rows by the `[gte, lt)` the handler actually queried, and records that window. Used by `range-window` and `day-endpoints`
 
-**`fetch-stub.ts`** — `okJson` / `failedResponse` / `stubFetch` / `stubFailedFetch`
+**`fetch-stub.ts`** — `okJson` / `failedResponse` / `stubFetch` / `stubFailedFetch` (`failedResponse` takes optional headers, e.g. `Retry-After`)
+
+**`settle-timers.ts`** — `settle` / `rejectionMessage`: drain fake timers until a promise settles, for code that sleeps between retries
 
 **`fake-dom.ts`** — `fakeEl` / `fakeDocument` / `fakeClassList` / `fakeButton` for renderer tests (getElementById + createElement, no jsdom). `fakeClassList.toggle` matches the DOM: omitted or `undefined` force flips, a boolean force adds or removes. `className` and `classList` share one token set. Button tests use `fakeButton` instead of a local classList.
 

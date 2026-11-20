@@ -4,13 +4,25 @@
 // fetch propagates unchanged. Neither is swallowed by the loop — so a failing
 // chunk must reject the whole backfill (rather than silently terminating as if
 // history ran out, or spinning), whether it fails on the very first chunk or
-// after earlier chunks already succeeded.
-import { describe, it, expect, vi, afterEach } from 'vitest';
+// after earlier chunks already succeeded. Each failure here is retryable (5xx
+// or a rejected fetch), so fetchUpstreamJson retries it first; fake timers step
+// through that schedule, and the error that propagates is the last attempt's.
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { backfillPrices } from './sahkotin.js';
 import { okJson, failedResponse as failed } from '../test-support/fetch-stub.js';
 import { makeCountingInsertDb as countingDb } from '../test-support/fake-db.js';
+import { rejectionMessage } from '../test-support/settle-timers.js';
+import { UPSTREAM_RETRY_DELAYS_MS } from '../utils/upstream-retry.js';
+
+const ATTEMPTS = UPSTREAM_RETRY_DELAYS_MS.length + 1;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+});
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -21,8 +33,8 @@ describe('backfillPrices fetch-error propagation (audit #3967)', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const { db, state } = countingDb();
 
-    await expect(backfillPrices(db, { maxChunks: 1000, requestDelayMs: 0 }))
-      .rejects.toThrow('sahkotin.fi API error: 503 Service Unavailable');
+    expect(await rejectionMessage(backfillPrices(db, { maxChunks: 1000, requestDelayMs: 0 })))
+      .toBe('sahkotin.fi API error: 503 Service Unavailable');
     expect(state.inserts).toBe(0); // failed before any upsert
   });
 
@@ -31,32 +43,32 @@ describe('backfillPrices fetch-error propagation (audit #3967)', () => {
     // mid-walk, not stop quietly as if it had reached the start of history.
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(okJson({ prices: [{ date: '2024-01-15T00:00:00Z', value: 50 }] }))
-      .mockResolvedValueOnce(failed(500, 'Internal Server Error'));
+      .mockResolvedValue(failed(500, 'Internal Server Error'));
     vi.stubGlobal('fetch', fetchMock);
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const { db, state } = countingDb();
 
     // 2024-01-15 sits inside the 30-day chunk ending here, so the good chunk
     // is actually upserted (an out-of-window slot would skip the insert).
-    await expect(backfillPrices(db, {
+    expect(await rejectionMessage(backfillPrices(db, {
       walkBackFrom: new Date('2024-01-31T00:00:00.000Z'),
       maxChunks: 1000,
       requestDelayMs: 0,
-    }))
-      .rejects.toThrow('sahkotin.fi API error: 500 Internal Server Error');
+    })))
+      .toBe('sahkotin.fi API error: 500 Internal Server Error');
     expect(state.inserts).toBe(1); // exactly the one good chunk was written
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(1 + ATTEMPTS); // good chunk + every retry of the bad one
   });
 
   it('propagates a raw fetch rejection (network failure / timeout) from inside the loop', async () => {
-    // fetchSahkotinPrices does not catch, so a rejected fetch (e.g. an
-    // AbortSignal timeout or a network error) surfaces unchanged.
+    // A rejected fetch (e.g. an AbortSignal timeout or a network error) is
+    // retried, then surfaces unchanged once the schedule is spent.
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('network down'); }));
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const { db, state } = countingDb();
 
-    await expect(backfillPrices(db, { maxChunks: 1000, requestDelayMs: 0 }))
-      .rejects.toThrow('network down');
+    expect(await rejectionMessage(backfillPrices(db, { maxChunks: 1000, requestDelayMs: 0 })))
+      .toBe('network down');
     expect(state.inserts).toBe(0);
   });
 });
