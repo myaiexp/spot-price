@@ -8,14 +8,17 @@ export const okJson = (body: unknown) => ({
   ok: true,
   status: 200,
   statusText: 'OK',
+  headers: new Headers(),
   json: async () => body,
 });
 
-// A failed (!ok) fetch Response stand-in with a caller-chosen status/statusText.
-export const failedResponse = (status: number, statusText: string) => ({
+// A failed (!ok) fetch Response stand-in with a caller-chosen status/statusText
+// and optional headers (e.g. Retry-After on a 429/503).
+export const failedResponse = (status: number, statusText: string, headers: Record<string, string> = {}) => ({
   ok: false,
   status,
   statusText,
+  headers: new Headers(headers),
   json: async () => ({}),
 });
 
