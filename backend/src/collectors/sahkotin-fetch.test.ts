@@ -40,6 +40,8 @@ describe('fetchSahkotinPrices success path (audit #3965)', () => {
     expect(url).toContain(`start=${encodeURIComponent('2024-03-01T00:00:00+02:00')}`);
     expect(url).toContain(`end=${encodeURIComponent('2024-03-31T00:00:00+03:00')}`);
     expect(url).not.toContain('+02:00');
+    // The history walk stores hourly values; only the gap repair asks for `quarter`.
+    expect(new URL(url).searchParams.has('quarter')).toBe(false);
   });
 
   it('follows redirects and attaches AbortSignal.timeout(FETCH_TIMEOUT_MS) (finding #7901)', async () => {

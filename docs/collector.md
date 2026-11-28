@@ -9,12 +9,18 @@
 | `src/collectors/upsert.ts` | Shared upsert into Postgres |
 | `src/collectors/slot-filter.ts` | Shared guard-filter + skip-count warning for upstream slots |
 | `src/collectors/backfill-arg.ts` | `--backfill` / `--backfill=DATE` CLI parse (`walkBackFrom` exclusive bound) |
+| `src/collectors/gap-scan.ts` | Missing quarter-hours in the last 7 closed Helsinki days |
+| `src/collectors/gap-repair.ts` | Fill those from sahkotin.fi's 15-min series |
 
 Both the API (`backend/src/index.ts`) and this CLI refuse to start without `DATABASE_URL`.
 
 ## Live collect
 
 Timer fires `dist/collector.js` with no flags. Upserts today's (and already-published tomorrow's) 15-min slots from spot-hinta.fi. Prices arrive already in EUR/kWh with and without tax. A non-array body, an empty list, or a non-empty list with no valid slots throws, and `collector.ts` maps that to exit 1 so the oneshot shows as failed (finding #11901). A mixed batch still drops the bad slots and upserts the rest. An empty list is not success here: `TodayAndDayForward` is the live day, unlike a sahkotin chunk where `prices: []` means end of history.
+
+## Gap repair
+
+A failed live run is rewritten by the next successful one only while its quarters are still inside `TodayAndDayForward`. Once a Helsinki day closes, nothing on the live path rewrites it. So every timer run, after the live collect and whether or not it succeeded, scans `[Helsinki midnight 7 days ago, Helsinki today 00:00)` for 15-min instants with no row (`generate_series` anti-join, at most 672 slots). If it finds any, one `sahkotin.fi/prices?quarter` request covers the first to the last missing slot, and only the missing instants are written, with VAT from `vatRateAt` as in the backfill. Rows spot-hinta wrote are never overwritten. Checked against prod: repaired rows match the spot-hinta rows to the stored 5 decimals, `price_with_tax` included. The run exits 1 when the repair throws or a slot stays unfilled. That failed oneshot is the alert: helm's health monitor `services` check reports `failed: spot-price-collector` as critical, so a gap sahkotin cannot fill keeps alerting until it leaves the 7-day window. Older history is hourly by design and is outside the scan.
 
 ## Backfill
 

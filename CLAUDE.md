@@ -10,7 +10,7 @@ This file is a **map**, not a manual. Standing architecture lives in `docs/*.md`
 - **Frontend**: no-build ES-module app (pure calc vs. render modules, including `state.js` / `ui.js` / `load.js`; DST slot indexing; abort/supersede, last-known-good; behaviour decisions such as peak detection) — [`docs/frontend.md`](docs/frontend.md)
 - **Time**: every time is a Helsinki wall-clock time with DST-aware UTC conversion (`utils/helsinki-time.ts`, `frontend/js/slot-time.js`)
 - **Window bounds & cheap-rank polarity**: exclusive `endExclusive` everywhere; `GET /now` `cheaperThanPercent` is high=cheap — [`docs/windows.md`](docs/windows.md)
-- **Collection**: systemd timer → `dist/collector.js`; sahkotin historical backfill — [`docs/collector.md`](docs/collector.md)
+- **Collection**: systemd timer → `dist/collector.js` (live collect + 7-day gap repair); sahkotin historical backfill — [`docs/collector.md`](docs/collector.md)
 - **Testing**: backend vitest runs `frontend-*.test.ts` from `backend/src/frontend/` (not the src root); shared doubles in `test-support/` (including heatmap-execute and window-db builders) — [`docs/testing.md`](docs/testing.md)
 - **EMA** (α=0.3) buckets by Helsinki wall-clock hour (DST-correct 23/25h days, not a fixed 4-slot slice)
 - **Heatmap** is the current week's actual hourly prices (SQL-aggregated), greyed cells for missing data — not a historical EMA

@@ -5,16 +5,17 @@
 // env + DB and dispatches. `main` is exported and the CLI is isMainModule-guarded
 // so importing this module in tests never triggers a collect.
 //
-// Usage: `tsx src/collector.ts`                  live 15-min collect
+// Usage: `tsx src/collector.ts`                  live 15-min collect + gap repair
 //        `tsx src/collector.ts --backfill`        full history backfill
 //        `tsx src/collector.ts --backfill=DATE`   resume from Helsinki midnight of DATE
 import { config } from 'dotenv';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
-import { createDb } from './db/connection.js';
+import { createDb, type Db } from './db/connection.js';
 import { collectPrices } from './collectors/spot-hinta.js';
 import { backfillPrices } from './collectors/sahkotin.js';
 import { parseBackfillArg } from './collectors/backfill-arg.js';
+import { repairRecentGaps } from './collectors/gap-repair.js';
 import { projectEnvPath } from './utils/project-env.js';
 
 /** Optional seams so tests can drive dispatch without a real DB or network. */
@@ -23,6 +24,50 @@ export interface CollectorMainDeps {
   createDb?: typeof createDb;
   collectPrices?: typeof collectPrices;
   backfillPrices?: typeof backfillPrices;
+  repairRecentGaps?: (db: Db) => ReturnType<typeof repairRecentGaps>;
+}
+
+function errorText(err: unknown): unknown {
+  return err instanceof Error ? err.message : err;
+}
+
+/**
+ * The timer's run: live collect, then the gap repair over recent closed days.
+ * Both always run — spot-hinta.fi and sahkotin.fi fail independently — and the
+ * run exits 1 if either failed or a gap stays unfilled. That non-zero exit fails
+ * the oneshot, which helm's health monitor reports as a failed unit.
+ */
+async function runLive(
+  db: Db,
+  collect: typeof collectPrices,
+  repair: NonNullable<CollectorMainDeps['repairRecentGaps']>,
+): Promise<number> {
+  let code = 0;
+  try {
+    const result = await collect(db);
+    console.log(`Collection complete: ${result.upserted} rows upserted`);
+  } catch (err) {
+    console.error('Operation failed:', errorText(err));
+    code = 1;
+  }
+  try {
+    const gaps = await repair(db);
+    if (gaps.missing > 0) {
+      console.log(`Gap repair: filled ${gaps.filled} of ${gaps.missing} missing quarter-hour(s) from sahkotin.fi`);
+    }
+    if (gaps.unfilled.length > 0) {
+      const { unfilled } = gaps;
+      console.error(
+        `Gap repair: ${unfilled.length} quarter-hour(s) still missing ` +
+          `(first ${unfilled[0]}, last ${unfilled[unfilled.length - 1]})`,
+      );
+      code = 1;
+    }
+  } catch (err) {
+    console.error('Gap repair failed:', errorText(err));
+    code = 1;
+  }
+  return code;
 }
 
 /**
@@ -39,6 +84,7 @@ export async function main(
   const makeDb = deps.createDb ?? createDb;
   const collect = deps.collectPrices ?? collectPrices;
   const backfill = deps.backfillPrices ?? backfillPrices;
+  const repair = deps.repairRecentGaps ?? repairRecentGaps;
 
   const databaseUrl = env.DATABASE_URL;
   if (!databaseUrl) {
@@ -56,20 +102,17 @@ export async function main(
 
   const db = makeDb(databaseUrl);
 
+  if (parsed.kind !== 'backfill') return runLive(db, collect, repair);
+
   try {
-    if (parsed.kind === 'backfill') {
-      const result = await backfill(
-        db,
-        parsed.walkBackFrom ? { walkBackFrom: parsed.walkBackFrom } : {},
-      );
-      console.log(`Backfill complete: ${result.totalUpserted} total rows upserted`);
-    } else {
-      const result = await collect(db);
-      console.log(`Collection complete: ${result.upserted} rows upserted`);
-    }
+    const result = await backfill(
+      db,
+      parsed.walkBackFrom ? { walkBackFrom: parsed.walkBackFrom } : {},
+    );
+    console.log(`Backfill complete: ${result.totalUpserted} total rows upserted`);
     return 0;
   } catch (err) {
-    console.error('Operation failed:', err instanceof Error ? err.message : err);
+    console.error('Operation failed:', errorText(err));
     return 1;
   }
 }

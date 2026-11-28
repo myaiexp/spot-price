@@ -85,8 +85,17 @@ function slotsInHalfOpenWindow(slots: SahkotinSlot[], start: Date, end: Date): S
   });
 }
 
-export async function fetchSahkotinPrices(start: string, end: string): Promise<SahkotinSlot[]> {
-  const url = `${SAHKOTIN_PRICES_URL}?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`;
+/**
+ * `quarter: true` asks for the 15-min series (`&quarter`) the gap repair needs;
+ * without it sahkotin.fi returns hourly values, which the history walk stores.
+ */
+export async function fetchSahkotinPrices(
+  start: string,
+  end: string,
+  opts: { quarter?: boolean } = {},
+): Promise<SahkotinSlot[]> {
+  const range = `start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`;
+  const url = `${SAHKOTIN_PRICES_URL}?${opts.quarter ? 'quarter&' : ''}${range}`;
   const raw = await fetchUpstreamJson(url, SAHKOTIN_SOURCE);
   if (typeof raw !== 'object' || raw === null) return [];
   const data = raw as Record<string, unknown>;
