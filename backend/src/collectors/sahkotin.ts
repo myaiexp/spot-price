@@ -1,4 +1,4 @@
-// Historical hourly backfill from sahkotin.fi (EUR/MWh → EUR/kWh × dated VAT).
+// Historical backfill from sahkotin.fi: 15-min since Oct 2025, hourly before (EUR/MWh → EUR/kWh × dated VAT).
 import { fetchUpstreamJson } from '../utils/http.js';
 import { mwhToKwh, applyVat } from '../utils/price-conversion.js';
 import { getHelsinkiToday, getHelsinkiDateRange } from '../utils/helsinki-time.js';
@@ -22,6 +22,15 @@ const BACKFILL_REQUEST_DELAY_MS = 1000;
 /** Width of each backfill fetch window, in days. The loop walks backwards one of
  * these at a time from `end` until sahkotin.fi runs out of history (Dec 2012). */
 const BACKFILL_CHUNK_DAYS = 30;
+
+/**
+ * First instant of the Nordic day-ahead market's 15-min resolution: CET
+ * midnight of delivery day 2025-10-01. From here sahkotin.fi's `?quarter`
+ * series has four distinct prices per hour and its hourly series is their
+ * average. Before it, `?quarter` repeats each hourly price four times, so the
+ * history walk asks for quarters only on or after this instant.
+ */
+export const QUARTER_RESOLUTION_START = new Date('2025-09-30T22:00:00.000Z');
 
 // Floor date the cap is sized from — see backfillMaxChunks.
 const BACKFILL_EPOCH_FLOOR_MS = Date.UTC(2010, 0, 1);
@@ -86,8 +95,9 @@ function slotsInHalfOpenWindow(slots: SahkotinSlot[], start: Date, end: Date): S
 }
 
 /**
- * `quarter: true` asks for the 15-min series (`&quarter`) the gap repair needs;
- * without it sahkotin.fi returns hourly values, which the history walk stores.
+ * `quarter: true` asks for the 15-min series (`&quarter`): the gap repair and
+ * the history walk after QUARTER_RESOLUTION_START use it. Without it sahkotin.fi
+ * returns hourly values, which the walk stores for older history.
  */
 export async function fetchSahkotinPrices(
   start: string,
@@ -167,11 +177,21 @@ export async function backfillPrices(
       );
     }
 
-    const start = new Date(end.getTime() - chunkDays * 24 * 60 * 60 * 1000);
+    // A chunk ending after the 15-min go-live fetches the quarter series and
+    // starts no earlier than the go-live, so the next chunk ends exactly there
+    // and is hourly. Hourly values after the go-live are averages; upserting
+    // them would overwrite 15-min hour-start rows and leave :15/:30/:45 as-is.
+    const quarter = end.getTime() > QUARTER_RESOLUTION_START.getTime();
+    const fullChunkStartMs = end.getTime() - chunkDays * 24 * 60 * 60 * 1000;
+    const start = new Date(
+      quarter ? Math.max(fullChunkStartMs, QUARTER_RESOLUTION_START.getTime()) : fullChunkStartMs,
+    );
 
-    console.log(`Chunk ${chunkIndex + 1}: ${start.toISOString()} → ${end.toISOString()}`);
+    console.log(
+      `Chunk ${chunkIndex + 1}: ${start.toISOString()} → ${end.toISOString()} (${quarter ? '15-min' : 'hourly'})`,
+    );
 
-    const slots = await fetchSahkotinPrices(start.toISOString(), end.toISOString());
+    const slots = await fetchSahkotinPrices(start.toISOString(), end.toISOString(), { quarter });
 
     // Empty `prices` is end of history. Valid slots that all fall outside
     // [start, end) are not: stopping would truncate everything older than

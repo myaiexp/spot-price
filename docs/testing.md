@@ -72,6 +72,7 @@ Frontend behaviours pinned across the `frontend-*` tests:
 - `collectors/sahkotin-validation.test.ts` pins mixed-slot drop vs all-invalid abort (empty `prices` is still end-of-history) and the backfill write path (MWh→kWh × the slot date's VAT, then `toFixed(5)`, literal 23%/24%/10%/25.5% strings; the Sep 2024 pair shares one chunk).
 - `collectors/sahkotin-backfill-window.test.ts` pins that only slots inside the requested `[start, end)` are upserted, and that a chunk of only the exclusive bound does not end the walk.
 - `collectors/sahkotin-backfill-resume.test.ts` also pins chunk abutment: chunk N+1's `end` equals chunk N's `start`, each 30 days wide.
+- `collectors/sahkotin-backfill-quarter.test.ts` pins resolution by date: `?quarter` on chunks after the 15-min go-live, the crossing chunk clamped to it, hourly before.
 - `collectors/upsert.test.ts` pins `makePriceInsert` 5-decimal canonicalization (negatives, IEEE-754 `0.1+0.2`) and `upsertPrices` ON CONFLICT (`prices.datetime` target, both `EXCLUDED` price columns).
 - `collectors/spot-hinta-fetch.test.ts` pins the live collect URL (`TodayAndDayForward`) and `AbortSignal.timeout(FETCH_TIMEOUT_MS)`.
 - `collectors/spot-hinta-nonarray.test.ts`, the empty-list case in `spot-hinta-accounting.test.ts`, and the all-invalid cases in `spot-hinta-validation.test.ts` throw instead of reporting `upserted: 0` (finding #11901). That accounting file also pins `upserted` to a database `rowCount` that is not the batch length, and a null `rowCount` to 0 (finding #12154).
