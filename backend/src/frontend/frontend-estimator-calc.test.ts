@@ -1,7 +1,8 @@
 // Tests for the frontend's pure cost-estimator logic
 // (../../../frontend/js/estimator-calc.js): forward-slot filtering (drop past
-// windows), deadline resolution with next-day rollover, and the optimal-window
-// search including the unclamped past-the-end window end index.
+// windows), deadline parsing, and the optimal-window search including the
+// unclamped past-the-end window end index. The deadline bound itself is in
+// frontend-estimator-deadline.test.ts.
 
 import { describe, it, expect } from 'vitest';
 import {
@@ -69,85 +70,6 @@ describe('parseDeadlineMinutes', () => {
   it('returns null for a non-numeric hour', () => {
     expect(parseDeadlineMinutes('abc:30')).toBeNull();
     expect(parseDeadlineMinutes('not-a-time')).toBeNull();
-  });
-});
-
-describe('findDeadlineSlotIndex', () => {
-  // hourly slots across two Helsinki days (48 slots)
-  const twoDays = [
-    ...Array.from({ length: 24 }, (_, h) => eest(18, h, 0)),
-    ...Array.from({ length: 24 }, (_, h) => eest(19, h, 0)),
-  ];
-
-  it('resolves a later-today deadline to today', () => {
-    expect(findDeadlineSlotIndex(twoDays, 7 * 60)).toBe(7); // 07:00 today
-  });
-  it('rolls a deadline at/before the first slot to the next day', () => {
-    const evening = twoDays.slice(22); // starts 22:00 today
-    // 07:00 is before 22:00 → tomorrow. Array: [22,23, then day2 0..23] → idx 2+7.
-    expect(findDeadlineSlotIndex(evening, 7 * 60)).toBe(9);
-  });
-  it('handles HH:MM deadlines as minutes since midnight', () => {
-    expect(findDeadlineSlotIndex(twoDays, 7 * 60 + 30)).toBe(8); // 07:30 → first slot ≥ = 08:00
-  });
-  it('returns null when the deadline lands past the last slot', () => {
-    const short = [eest(18, 22, 0), eest(18, 23, 0), eest(19, 0, 0), eest(19, 5, 0)];
-    expect(findDeadlineSlotIndex(short, 7 * 60)).toBeNull(); // rolls to tomorrow, none ≥ 07:00
-  });
-  it('bounds a same-day deadline past the last same-day start at tomorrow’s first slot (finding #9574)', () => {
-    // 23:59 today: no today slot starts ≥ 23:59, and tomorrow 00:00 is the first
-    // slot at/after the deadline instant — searching past it would use tomorrow.
-    expect(findDeadlineSlotIndex(twoDays, 23 * 60 + 59)).toBe(24);
-    expect(findDeadlineSlotIndex(twoDays, 23 * 60 + 30)).toBe(24); // 23:30 → 00:00
-    expect(findDeadlineSlotIndex(twoDays, 23 * 60)).toBe(23); // exact start still wins
-  });
-  it('returns null for a same-day deadline past the last slot when tomorrow is absent', () => {
-    const todayOnly = twoDays.slice(0, 24);
-    expect(findDeadlineSlotIndex(todayOnly, 23 * 60 + 59)).toBeNull();
-  });
-
-  it('bounds a deadline inside the skipped spring-forward hour at 04:00', () => {
-    // 2026-03-29 jumps 02:45 EET → 04:00 EEST. 03:30 never occurs, so the
-    // bound is the 04:00 slot (01:00Z), not 04:30 (01:30Z).
-    const slots = stepSlots('2026-03-29T00:00:00.000Z', Array(8).fill(1));
-    const idx = findDeadlineSlotIndex(slots, 3 * 60 + 30);
-    expect(slots[idx!].datetime).toBe('2026-03-29T01:00:00.000Z');
-  });
-
-  it('picks the first fall-back 03:30, not the repeated hour', () => {
-    // 2026-10-25 repeats 03:00–03:59. The earlier 03:30 is 00:30Z; the later
-    // one is 01:30Z. Slots start at 02:00 EEST (23:00Z the day before).
-    const slots = stepSlots('2026-10-24T23:00:00.000Z', Array(14).fill(1));
-    const idx = findDeadlineSlotIndex(slots, 3 * 60 + 30);
-    expect(slots[idx!].datetime).toBe('2026-10-25T00:30:00.000Z');
-  });
-});
-
-describe('isDeadlineDayUnavailable', () => {
-  // Only-today evening slots — a morning deadline rolls to tomorrow, which isn't here.
-  const todayOnlyEvening = [eest(18, 20, 0), eest(18, 21, 0), eest(18, 22, 0), eest(18, 23, 0)];
-  const twoDays = [
-    ...Array.from({ length: 24 }, (_, h) => eest(18, h, 0)),
-    ...Array.from({ length: 24 }, (_, h) => eest(19, h, 0)),
-  ];
-
-  it('is true when a rolled next-day deadline has no matching slots', () => {
-    expect(isDeadlineDayUnavailable(todayOnlyEvening, 7 * 60)).toBe(true);
-  });
-
-  it('is false when tomorrow covers the rolled deadline', () => {
-    const evening = twoDays.slice(22); // 22:00 today onward through tomorrow
-    expect(isDeadlineDayUnavailable(evening, 7 * 60)).toBe(false);
-  });
-
-  it('is false for a same-day deadline even if past available data', () => {
-    // Deadline 23:00 is still "today" relative to 20:00 start; missing coverage
-    // is a different miss — not the "tomorrow unpublished" case.
-    expect(isDeadlineDayUnavailable(todayOnlyEvening.slice(0, 2), 23 * 60)).toBe(false);
-  });
-
-  it('is false with no deadline', () => {
-    expect(isDeadlineDayUnavailable(todayOnlyEvening, null)).toBe(false);
   });
 });
 
@@ -238,7 +160,7 @@ describe('findOptimalWindow', () => {
     expect(r.worst.endExclusive).toBeLessThanOrEqual(tomorrowStart);
     expect(r.best.cost).toBeCloseTo(10, 6); // (4×10)×0.25 — no 1 c tomorrow slot
 
-    // Same answer as the 23:45 deadline, which already stayed in today.
+    // A 23:45 deadline stays in today too (it also drops the 23:45 slot).
     const at2345 = findOptimalWindow(slots, 1, 1, 23 * 60 + 45)!;
     expect(at2345.best.endExclusive).toBeLessThanOrEqual(tomorrowStart);
   });

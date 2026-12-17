@@ -68,7 +68,7 @@ export function helsinkiWallClockMs(dateStr, minutes) {
     const ms = Date.parse(`${stamp}+0${offset}:00`);
     if (!Number.isFinite(ms)) continue;
     if (helsinkiDateKey(ms) !== dateStr || helsinkiMinutesOfDay(ms) !== minutes) continue;
-    if (ms < earliest) earliest = ms;
+    earliest = Math.min(earliest, ms);
   }
   if (earliest !== Infinity) return earliest;
 
@@ -102,16 +102,13 @@ export function slotBoundaryMs(slots, idx, slotDurationMs = SLOT_MS) {
   return lastMs + (idx - (slots.length - 1)) * slotDurationMs;
 }
 
-// Instant an exclusive window ends. On a dense grid this is the next slot's
-// start, same as slotBoundaryMs. Across a missing slot — or past the array —
-// it is one quarter-hour after the last included slot. That slot's price stops
-// then, not at the far side of the hole (finding #12151).
+// Instant an exclusive window ends: when the last included slot ends, i.e.
+// its start plus one slot. Across a missing slot that is the near side of the
+// hole — the slot's price stops there (finding #12151); on a dense grid it
+// equals the next slot's start. Past the array, extrapolate (slotBoundaryMs).
 export function exclusiveEndMs(slots, endExclusive, slotDurationMs = SLOT_MS) {
   if (endExclusive > 0 && endExclusive <= slots.length) {
-    const prevEnd = Date.parse(slots[endExclusive - 1].datetime) + slotDurationMs;
-    if (endExclusive === slots.length) return prevEnd;
-    const nextStart = Date.parse(slots[endExclusive].datetime);
-    return nextStart - prevEnd === 0 ? nextStart : prevEnd;
+    return Date.parse(slots[endExclusive - 1].datetime) + slotDurationMs;
   }
   return slotBoundaryMs(slots, endExclusive, slotDurationMs);
 }

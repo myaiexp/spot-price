@@ -43,7 +43,7 @@ All slot indices and labels derive from each slot's `datetime` — never fixed `
 
 Window-span labels go through `slotSpanLabel` (colon form). `formatTime` is the fi-FI prose form (`14.30`) for copy like the hero's "klo" note — don't mix the two; estimator and insight cards share the colon helper so they cannot drift.
 
-Estimator deadlines are minutes-since-Helsinki-midnight (`parseDeadlineMinutes` on the `<input type="time">` value), matching `helsinkiMinutesOfDay` — not a fractional hour. The deadline instant is resolved once: the first slot's Helsinki day, or the next day when that clock time is already at or before the first slot. `findDeadlineSlotIndex` is the first slot starting at/after that instant, so a same-day 23:59 bounds the search at tomorrow's first slot and loaded tomorrow prices never leak into a "today" window.
+Estimator deadlines are minutes-since-Helsinki-midnight (`parseDeadlineMinutes` on the `<input type="time">` value), matching `helsinkiMinutesOfDay` — not a fractional hour. The deadline instant is resolved once: the first slot's Helsinki day, or the next day when that clock time is already at or before the first slot. The deadline means "ready by": `findDeadlineSlotIndex` is the first slot that *ends* after that instant, so a recommended window's last slot ends at or before it (an off-grid 07:20 excludes the 07:15 slot). 23:59 is read as end of day (next midnight), since the time input cannot say 24:00: a same-day 23:59 keeps the 23:45 slot and bounds the search at tomorrow's first slot, so loaded tomorrow prices never leak into a "today" window.
 
 ## Fetch abort / supersede
 

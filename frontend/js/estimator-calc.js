@@ -36,6 +36,12 @@ export function collectEstimatorSlots(today, tomorrow, nowMs) {
   return futureSlots([...slotsOf(today), ...slotsOf(tomorrow)], nowMs);
 }
 
+// <input type="time"> stops at 23:59 and cannot say 24:00, so 23:59 is how a
+// user writes "by the end of the day". It resolves to the next midnight;
+// taken literally it would drop the 23:45 slot from every same-day search.
+const END_OF_DAY_INPUT_MIN = 23 * 60 + 59;
+const MINUTE_MS = 60 * 1000;
+
 // The next occurrence of deadlineMin (minutes since Helsinki midnight) as an
 // absolute instant. A time already at or before slots[0]'s clock time is the
 // following Helsinki day: that occurrence has started, so it is not a bound on
@@ -45,28 +51,32 @@ function resolveDeadline(slots, deadlineMin) {
   const firstDay = helsinkiDateKey(first);
   const rollsToNextDay = deadlineMin <= helsinkiMinutesOfDay(first);
   const targetDay = rollsToNextDay ? addCalendarDays(firstDay, 1) : firstDay;
-  return { deadlineMs: helsinkiWallClockMs(targetDay, deadlineMin), rollsToNextDay };
+  // Helsinki DST never shifts at midnight, so 23:59 + 1 min is 00:00.
+  const pastEndOfDay = deadlineMin === END_OF_DAY_INPUT_MIN ? MINUTE_MS : 0;
+  return { deadlineMs: helsinkiWallClockMs(targetDay, deadlineMin) + pastEndOfDay, rollsToNextDay };
 }
 
-// Index of the first slot starting at or after that instant — the charging
-// window's exclusive upper bound. A same-day deadline later than the day's
-// last slot start (23:59 vs a 23:45 last slot) therefore lands on the next
-// day's first slot, which starts after the deadline instant. Without that the
-// search would run into tomorrow's prices whenever they are loaded (finding
-// #9574). Assumes slots span at most two Helsinki days (today + tomorrow),
-// which collectEstimatorSlots guarantees. Returns null when no slot starts at
-// or after the deadline.
+// Index of the first slot that ENDS after that instant — the charging window's
+// exclusive upper bound, so the window's last slot ends at or before the
+// deadline. The deadline is "ready by": an off-grid 07:20 bounds at the 07:15
+// slot, which would otherwise finish the job at 07:30 (finding #13897). On a
+// quarter-hour the bound is the slot starting then. A same-day 23:59 is
+// midnight (see END_OF_DAY_INPUT_MIN), so the bound is tomorrow's first slot
+// and the search never runs into tomorrow's prices (finding #9574). Assumes
+// 15-min slots spanning at most two Helsinki days (today + tomorrow), which
+// collectEstimatorSlots guarantees. Returns null when every slot ends by the
+// deadline.
 export function findDeadlineSlotIndex(slots, deadlineMin) {
   if (!slots || slots.length === 0) return null;
   const { deadlineMs } = resolveDeadline(slots, deadlineMin);
   for (let i = 0; i < slots.length; i++) {
-    if (Date.parse(slots[i].datetime) >= deadlineMs) return i;
+    if (Date.parse(slots[i].datetime) + SLOT_MS > deadlineMs) return i;
   }
   return null;
 }
 
 // True when the deadline rolls to the Helsinki day after slots[0] and no slot
-// starts at or after that instant — the usual case is "deadline is tomorrow
+// ends after that instant — the usual case is "deadline is tomorrow
 // morning, but tomorrow's prices aren't published yet." Same-day deadlines
 // that simply fall past the last slot return false (that's a different miss).
 export function isDeadlineDayUnavailable(slots, deadlineMin) {
@@ -79,9 +89,9 @@ export function isDeadlineDayUnavailable(slots, deadlineMin) {
 // Cheapest and most expensive windows of `durationHours` within the deadline
 // (if any). A window counts only when its slots are adjacent quarter-hours, so
 // a 1h recommendation cannot span a missing slot (finding #12151). A deadline
-// with no matching slot (past today's last start with tomorrow unpublished, or
-// rolled onto a day with no data) searches through slots.length — remaining
-// slots still start before it (finding #7111). endExclusive on the result is
+// with no bounding slot (past today's last slot with tomorrow unpublished, or
+// rolled onto a day with no data) searches through slots.length — every
+// remaining slot ends by it (finding #7111). endExclusive on the result is
 // the exclusive window-end slot index (start + window length), the same bound
 // convention calc.js uses — the view resolves it through slotSpanLabel, so a
 // window abutting the data end still shows its true end instant.

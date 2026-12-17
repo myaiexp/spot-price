@@ -1,9 +1,9 @@
 // Tests fetchSahkotinPrices' 200 success path (audit #3965). The existing
 // error-message test only covers the !ok branch (a thrown error); this covers a
 // 200 response: the request is built correctly (endpoint + URL-encoded range,
-// follow redirects, timeout), and a payload missing `prices` (or with
-// prices: null) degrades to [] instead of leaking undefined to callers —
-// backfillPrices reads [] as "no more history" and stops cleanly.
+// follow redirects, timeout), and a payload without a `prices` array throws
+// (finding #13900): backfillPrices reads [] as "no more history", so only a
+// real `prices: []` may return it.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { fetchSahkotinPrices } from './sahkotin.js';
 import { FETCH_TIMEOUT_MS } from '../utils/http.js';
@@ -57,14 +57,20 @@ describe('fetchSahkotinPrices success path (audit #3965)', () => {
   });
 });
 
-describe('fetchSahkotinPrices data.prices fallback (audit #3965)', () => {
-  it('returns [] when the response body has no prices key', async () => {
-    stubOkFetch({}); // upstream returned an object without `prices`
-    expect(await fetchSahkotinPrices('a', 'b')).toEqual([]);
-  });
-
-  it('returns [] when prices is null', async () => {
-    stubOkFetch({ prices: null });
-    expect(await fetchSahkotinPrices('a', 'b')).toEqual([]);
+describe('fetchSahkotinPrices malformed payload (finding #13900)', () => {
+  // Each of these used to return [], which backfillPrices took as the end of
+  // history: the walk stopped and the CLI exited 0 with history unwritten.
+  it.each([
+    ['an object without prices', {}],
+    ['prices: null', { prices: null }],
+    ['an error object', { error: 'rate limited' }],
+    ['a bare array', [{ date: '2024-01-01T00:00:00Z', value: 1 }]],
+    ['null', null],
+    ['a string', 'maintenance'],
+  ])('throws on %s', async (_label, body) => {
+    stubOkFetch(body);
+    await expect(fetchSahkotinPrices('a', 'b')).rejects.toThrow(
+      'sahkotin.fi returned a payload without a prices array',
+    );
   });
 });

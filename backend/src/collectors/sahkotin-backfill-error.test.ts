@@ -71,4 +71,15 @@ describe('backfillPrices fetch-error propagation (audit #3967)', () => {
       .toBe('network down');
     expect(state.inserts).toBe(0);
   });
+
+  it('rejects on a 200 body without a prices array instead of stopping as end of history (finding #13900)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => okJson({ error: 'quota exceeded' })));
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const { db, state } = countingDb();
+
+    expect(await rejectionMessage(backfillPrices(db, { maxChunks: 1000, requestDelayMs: 0 })))
+      .toBe('sahkotin.fi returned a payload without a prices array');
+    expect(state.inserts).toBe(0);
+    expect(log.mock.calls.flat().join('\n')).not.toContain('No more data available');
+  });
 });

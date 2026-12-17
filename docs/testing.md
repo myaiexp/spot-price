@@ -7,7 +7,7 @@ Frontend JS is unit-tested by the backend vitest runner — both the pure calc m
 Frontend behaviours pinned across the `frontend-*` tests:
 
 - DST 92/100-slot days
-- deadline next-day rollover (and a same-day 23:59 deadline with tomorrow loaded bounding at tomorrow's first slot, incl. a 23h day, the skipped spring-forward hour, and the earlier fall-back hour)
+- deadline bound on slot ends (an off-grid deadline excludes the slot containing it), next-day rollover (and a same-day 23:59 end-of-day deadline with tomorrow loaded bounding at tomorrow's first slot, incl. a 23h day, the skipped spring-forward hour, and the earlier fall-back hour)
 - `parseDeadlineMinutes` (integer minutes, empty → null)
 - past-window filtering (a slot whose exclusive end equals now is dropped)
 - the unclamped window-end boundary

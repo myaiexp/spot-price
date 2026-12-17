@@ -120,11 +120,16 @@ export async function fetchSahkotinPrices(
   const range = `start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`;
   const url = `${SAHKOTIN_PRICES_URL}?${opts.quarter ? 'quarter&' : ''}${range}`;
   const raw = await fetchUpstreamJson(url, SAHKOTIN_SOURCE);
-  if (typeof raw !== 'object' || raw === null) return [];
-  const data = raw as Record<string, unknown>;
-  if (!Array.isArray(data.prices)) return [];
+  // `prices: []` is the only end-of-history signal backfillPrices accepts. Any
+  // other shape (an error object, a bare array, a renamed key) is an upstream
+  // change; returning [] for it would end the walk with exit 0 (finding #13900).
+  const prices = (typeof raw === 'object' && raw !== null && !Array.isArray(raw))
+    ? (raw as Record<string, unknown>).prices
+    : undefined;
+  if (!Array.isArray(prices)) {
+    throw new Error(`${SAHKOTIN_SOURCE} returned a payload without a prices array`);
+  }
 
-  const prices = data.prices as unknown[];
   const valid = filterValidSlots(prices, isValidSahkotinSlot, SAHKOTIN_SOURCE);
   // A non-empty prices array that filters to nothing is malformed upstream
   // data, not end of history. Returning [] here would make backfillPrices
