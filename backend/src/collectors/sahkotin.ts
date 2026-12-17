@@ -3,7 +3,7 @@ import { fetchUpstreamJson } from '../utils/http.js';
 import { mwhToKwh, applyVat } from '../utils/price-conversion.js';
 import { getHelsinkiToday, getHelsinkiDateRange } from '../utils/helsinki-time.js';
 import { filterValidSlots } from './slot-filter.js';
-import { upsertPrices, makePriceInsert } from './upsert.js';
+import { upsertPrices, makePriceInsert, type PriceInsert } from './upsert.js';
 import type { Db } from '../db/connection.js';
 
 const SAHKOTIN_PRICES_URL = 'https://sahkotin.fi/prices';
@@ -55,9 +55,22 @@ export function backfillMaxChunks(end: Date): number {
   return chunksToFloor * BACKFILL_MAX_CHUNKS_SAFETY_FACTOR;
 }
 
-interface SahkotinSlot {
+export interface SahkotinSlot {
   date: string;   // ISO 8601
   value: number;  // EUR/MWh, no tax
+}
+
+/**
+ * The one conversion from a sahkotin.fi slot to a price row, shared by the
+ * history backfill and the gap repair: EUR/MWh → EUR/kWh, plus the VAT in force
+ * on the slot's own instant (sahkotin.fi has no tax, and history spans
+ * 23%/24%/10%/25.5%). The datetime is rewritten as the UTC ISO instant, so a
+ * `Z` and an offset-form upstream date produce the same row.
+ */
+export function sahkotinSlotToInsert(slot: SahkotinSlot): PriceInsert {
+  const at = new Date(slot.date);
+  const noTax = mwhToKwh(slot.value);
+  return makePriceInsert(at.toISOString(), noTax, applyVat(noTax, at));
 }
 
 /**
@@ -210,14 +223,7 @@ export async function backfillPrices(
     }
 
     if (inWindow.length > 0) {
-      const values = inWindow.map((slot) => {
-        const noTax = mwhToKwh(slot.value);
-        // The rate in force on the slot's own date — history spans 23%/24%/10%/25.5%.
-        const withTax = applyVat(noTax, new Date(slot.date));
-        return makePriceInsert(slot.date, noTax, withTax);
-      });
-
-      const result = await upsertPrices(db, values);
+      const result = await upsertPrices(db, inWindow.map(sahkotinSlotToInsert));
 
       const upserted = result.rowCount ?? 0;
       totalUpserted += upserted;

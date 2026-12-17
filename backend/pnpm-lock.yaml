@@ -20,7 +20,7 @@ importers:
         version: 16.6.1
       drizzle-orm:
         specifier: ^0.45.2
-        version: 0.45.2(@types/pg@8.18.0)(pg@8.21.0)
+        version: 0.45.2(@electric-sql/pglite@0.6.3)(@types/pg@8.18.0)(pg@8.21.0)
       hono:
         specifier: ^4.13.19
         version: 4.13.19
@@ -28,6 +28,9 @@ importers:
         specifier: ^8.21.0
         version: 8.21.0
     devDependencies:
+      '@electric-sql/pglite':
+        specifier: ^0.6.3
+        version: 0.6.3
       '@types/node':
         specifier: ^24.13.3
         version: 24.13.3
@@ -75,6 +78,9 @@ packages:
 
   '@drizzle-team/brocli@0.10.2':
     resolution: {integrity: sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w==}
+
+  '@electric-sql/pglite@0.6.3':
+    resolution: {integrity: sha512-iTCYXXUbH81ZxLZ2A79/pOSpVfPlP2lzxmWSCKTfvI6C6MoXuouHPl/PJwSPbvdq9YzJX+Vqp0SmsmykrUAYOQ==}
 
   '@esbuild/aix-ppc64@0.25.12':
     resolution: {integrity: sha512-Hhmwd6CInZ3dwpuGTF8fJG6yoWmsToE+vYgD4nytZVxcu1ulHpUQRAB1UJ8+N1Am3Mz4+xOByoQoSZf4D+CpkA==}
@@ -1074,6 +1080,8 @@ snapshots:
 
   '@drizzle-team/brocli@0.10.2': {}
 
+  '@electric-sql/pglite@0.6.3': {}
+
   '@esbuild/aix-ppc64@0.25.12':
     optional: true
 
@@ -1391,8 +1399,9 @@ snapshots:
       esbuild: 0.25.12
       tsx: 4.21.0
 
-  drizzle-orm@0.45.2(@types/pg@8.18.0)(pg@8.21.0):
+  drizzle-orm@0.45.2(@electric-sql/pglite@0.6.3)(@types/pg@8.18.0)(pg@8.21.0):
     optionalDependencies:
+      '@electric-sql/pglite': 0.6.3
       '@types/pg': 8.18.0
       pg: 8.21.0
 

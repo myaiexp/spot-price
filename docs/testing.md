@@ -73,6 +73,8 @@ Frontend behaviours pinned across the `frontend-*` tests:
 - `collectors/sahkotin-backfill-window.test.ts` pins that only slots inside the requested `[start, end)` are upserted, and that a chunk of only the exclusive bound does not end the walk.
 - `collectors/sahkotin-backfill-resume.test.ts` also pins chunk abutment: chunk N+1's `end` equals chunk N's `start`, each 30 days wide.
 - `collectors/sahkotin-backfill-quarter.test.ts` pins resolution by date: `?quarter` on chunks after the 15-min go-live, the crossing chunk clamped to it, hourly before.
+- `collectors/gap-scan-pg.test.ts` runs `findMissingQuarters` on PGlite (real Postgres) under UTC and Helsinki session time zones: an empty table yields every quarter of the 25h fall-back and 23h spring-forward windows (start in, end out), seeded tables minus deleted rows yield exactly those rows, and an offset-form stored datetime matches its instant (finding #13898). `gap-scan.test.ts` keeps the fake-execute bounds/params check.
+- `collectors/sahkotin-slot-insert.test.ts` pins `sahkotinSlotToInsert`, the conversion both sahkotin paths write through (UTC ISO datetime, Helsinki-dated VAT, 5 decimals — finding #13902).
 - `collectors/upsert.test.ts` pins `makePriceInsert` 5-decimal canonicalization (negatives, IEEE-754 `0.1+0.2`) and `upsertPrices` ON CONFLICT (`prices.datetime` target, both `EXCLUDED` price columns).
 - `collectors/spot-hinta-fetch.test.ts` pins the live collect URL (`TodayAndDayForward`) and `AbortSignal.timeout(FETCH_TIMEOUT_MS)`.
 - `collectors/spot-hinta-nonarray.test.ts`, the empty-list case in `spot-hinta-accounting.test.ts`, and the all-invalid cases in `spot-hinta-validation.test.ts` throw instead of reporting `upserted: 0` (finding #11901). That accounting file also pins `upserted` to a database `rowCount` that is not the batch length, and a null `rowCount` to 0 (finding #12154).
@@ -91,6 +93,8 @@ Frontend behaviours pinned across the `frontend-*` tests:
 
 - `makeWindowKeyedDb` — looks up fixtures by the query's `gte` lower bound. Used by `now-yesterday-slot`
 - `makeWindowFilterDb` — filters seeded rows by the `[gte, lt)` the handler actually queried, and records that window. Used by `range-window` and `day-endpoints`
+
+**`pg-db.ts`** — `createPgTestDb`: an in-memory PGlite (the Postgres engine in WASM) with the `drizzle/` migrations applied, returned as the app's `Db`, plus `reset` (TRUNCATE prices) and `setTimeZone`. For tests whose contract is what Postgres does with a query (bounds, time zones, equality), which a canned-row fake cannot check. It has no connection string, so it cannot touch the production database. One instance per test file (`beforeAll`), reset per test.
 
 **`fetch-stub.ts`** — `okJson` / `failedResponse` / `stubFetch` / `stubFailedFetch` (`failedResponse` takes optional headers, e.g. `Retry-After`)
 

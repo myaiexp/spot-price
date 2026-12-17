@@ -139,7 +139,8 @@ describe('backfillPrices malformed chunks (finding #7131, finding #7116)', () =>
 
     const rows = captured.rows as Array<{ datetime: string }>;
     expect(rows).toHaveLength(2);
-    expect(rows.map((r) => r.datetime)).toEqual([goodSlot(0).date, goodSlot(2).date]);
+    // Stored as the UTC ISO instant (sahkotinSlotToInsert), not the upstream's `…Z` string.
+    expect(rows.map((r) => r.datetime)).toEqual(['2024-01-01T00:00:00.000Z', '2024-01-01T02:00:00.000Z']);
   });
 
   it('all-invalid chunk aborts loudly instead of stopping as end of history', async () => {
@@ -173,7 +174,7 @@ describe('backfillPrices write-path conversion (finding #7132, finding #9575)', 
     // 2024-01-01 is in the 24% period: 50 €/MWh → 0.05 €/kWh → 0.062 with VAT.
     expect(captured.rows).toEqual([
       {
-        datetime: goodSlot(0, mwh).date,
+        datetime: '2024-01-01T00:00:00.000Z',
         priceNoTax: '0.05000',
         priceWithTax: '0.06200',
       },
@@ -207,7 +208,9 @@ describe('backfillPrices write-path conversion (finding #7132, finding #9575)', 
 
       await backfillPrices(db, { walkBackFrom, maxChunks: 10, requestDelayMs: 0 });
 
-      expect(captured.rows).toEqual([{ datetime: date, priceNoTax: '0.10000', priceWithTax }]);
+      expect(captured.rows).toEqual([
+        { datetime: new Date(date).toISOString(), priceNoTax: '0.10000', priceWithTax },
+      ]);
     }
 
     const boundary = [
@@ -228,7 +231,7 @@ describe('backfillPrices write-path conversion (finding #7132, finding #9575)', 
     });
 
     expect(captured.rows).toEqual(boundary.map((slot) => ({
-      datetime: slot.date,
+      datetime: new Date(slot.date).toISOString(),
       priceNoTax: '0.10000',
       priceWithTax: slot.priceWithTax,
     })));

@@ -18,9 +18,8 @@ export default defineConfig({
       allowExternal: true,
       include: ['src/**/*.ts', `${FRONTEND_JS}/**/*.js`],
       exclude: ['**/*.test.ts', 'src/test-support/**'],
-      // Global ratchet, floored to 0.1 from the measured 97.97 / 92.54 / 97.59 /
-      // 99.12 (vitest 4.1.11 v8). Branches moved up by the null-rowCount case
-      // (finding #12154). Raise when coverage grows; never lower to pass.
+      // Global ratchet, floored to 0.1 from the measured 98.14 / 92.84 / 97.75 /
+      // 99.18 (vitest 4.1.12 v8). Raise when coverage grows; never lower to pass.
       //
       // The other keys are per-file floors for the pure price and Helsinki-time
       // modules, plus the query layer (finding #12153). A combined glob would
@@ -30,9 +29,9 @@ export default defineConfig({
       // paths relative to backend/, so frontend files are `../frontend/js/...`,
       // not the absolute include path above.
       thresholds: {
-        statements: 97.9,
-        branches: 92.5,
-        functions: 97.5,
+        statements: 98.1,
+        branches: 92.8,
+        functions: 97.7,
         lines: 99.1,
         '../frontend/js/calc.js': {
           statements: 96.5,

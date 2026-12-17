@@ -1,9 +1,8 @@
 // Fills missing recent quarter-hours from sahkotin.fi, reports the rest.
 import type { Db } from '../db/connection.js';
-import { mwhToKwh, applyVat } from '../utils/price-conversion.js';
-import { fetchSahkotinPrices } from './sahkotin.js';
+import { fetchSahkotinPrices, sahkotinSlotToInsert } from './sahkotin.js';
 import { findMissingQuarters, gapWindow, type GapWindow } from './gap-scan.js';
-import { makePriceInsert, upsertPrices, type PriceInsert } from './upsert.js';
+import { upsertPrices, type PriceInsert } from './upsert.js';
 
 const QUARTER_MS = 15 * 60 * 1000;
 
@@ -49,9 +48,7 @@ export async function repairRecentGaps(db: Db, deps: GapRepairDeps = {}): Promis
   for (const slot of slots) {
     const ms = Date.parse(slot.date);
     if (!missingMs.has(ms) || values.has(ms)) continue;
-    const at = new Date(ms);
-    const noTax = mwhToKwh(slot.value);
-    values.set(ms, makePriceInsert(at.toISOString(), noTax, applyVat(noTax, at)));
+    values.set(ms, sahkotinSlotToInsert(slot));
   }
 
   if (values.size > 0) await upsertPrices(db, [...values.values()]);
